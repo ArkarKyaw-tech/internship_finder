@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:internship_finder/models/job_model.dart';
 import 'package:internship_finder/providers/auth_provider.dart';
@@ -16,6 +17,40 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _userService = UserService();
+
+  String _userNameToIcon(String? name) {
+    if (name == null || name.trim().isEmpty) return '?';
+
+    final trimmed = name.trim();
+
+    final words = trimmed
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    if (words.isEmpty) return '?';
+
+    final firstWord = words[0];
+    final lastWord = words[words.length - 1];
+
+    final firstChar = firstWord.characters.first.toUpperCase();
+    final lastChar = lastWord.characters.first.toUpperCase();
+
+    return '$firstChar$lastChar';
+  }
+
+  Color _getAvatarColor(String name) {
+    if (name.isEmpty) return Colors.grey;
+
+    final int hash = name.hashCode.abs();
+
+    final double hue = (hash % 360).toDouble();
+
+    final HSLColor hslColor = HSLColor.fromAHSL(1.0, hue, 0.6, 0.45);
+
+    return hslColor.toColor();
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = context.watch<AuthController>().currentUser?.uid;
@@ -133,26 +168,6 @@ class _HomePageState extends State<HomePage> {
                         return _buildHeaderSection(context, uid);
                       },
                     ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Consumer<AuthController>(
-                        builder: (context, provider, child) =>
-                            Text('${provider.currentUser?.email}'),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          await context.read<AuthController>().logout();
-                        },
-                        child: Row(
-                          children: [
-                            Icon(Icons.arrow_back, color: Colors.red),
-                            Text('logout', style: TextStyle(color: Colors.red)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
 
                   const SizedBox(height: 10),
                   _buildBannerSection(),
@@ -254,16 +269,22 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(width: 12),
             Stack(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: photoUrl != null && photoUrl.isNotEmpty
-                      ? Image.network(photoUrl)
-                      : Image.network(
-                          "https://tse2.mm.bing.net/th/id/OIP.HarE69NbmjDkDvrfkBoHUQHaHa?r=0&pid=Api&h=220&P=0",
-                          width: 60,
-                          height: 60,
-                          fit: BoxFit.cover,
-                        ),
+                CircleAvatar(
+                  radius: 30,
+                  backgroundImage: photoUrl != null
+                      ? CachedNetworkImageProvider(photoUrl)
+                      : null,
+                  backgroundColor: _getAvatarColor(name),
+                  child: photoUrl == null
+                      ? Text(
+                          _userNameToIcon(name),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        )
+                      : null,
                 ),
                 Positioned(
                   bottom: 0,

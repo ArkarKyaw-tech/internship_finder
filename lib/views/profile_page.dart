@@ -1,5 +1,15 @@
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:internship_finder/widgets/section_header.dart';
+import 'package:image_cropper/image_cropper.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:internship_finder/providers/auth_provider.dart';
+import 'package:internship_finder/services/cloudinary_upload_service.dart';
+import 'package:internship_finder/services/user_service.dart';
+import 'package:mime/mime.dart';
+import 'package:provider/provider.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -7,29 +17,299 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFFF5F7FC),
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  _buildHeaderSection(),
-                  const SizedBox(height: 20),
-                  _buildProgressSection(),
-                  const SizedBox(height: 16),
-                  _buildTimeLineSection(),
-                  const SizedBox(height: 16),
-                  SectionHeader(title: "My Applications", onSeeAll: () {}),
-                  const SizedBox(height: 12),
-                  _buildApplicationSection(),
-                  const SizedBox(height: 16),
-                  SectionHeader(title: "Suggested Learning", onSeeAll: () {}),
-                  const SizedBox(height: 12),
-                  _buildLearningCourseSection(),
-                ]),
-              ),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF6F8FC),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: const Text(
+          'Profile',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.settings_outlined, color: Color(0xFF1E293B)),
+            tooltip: 'Settings',
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. User Profile Header Card
+            const _ProfileHeaderCard(),
+            const SizedBox(height: 16),
+
+            // 2. Quick Stats Row (Matches "My Applications" pastel cards)
+            const _QuickStatsRow(),
+            const SizedBox(height: 16),
+
+            // 3. My Resume / CV Card
+            const _ResumeCard(),
+            const SizedBox(height: 20),
+
+            // 4. My Skills Section (Matches "Popular Skills" pastel chips)
+            _SectionHeader(
+              title: 'My Skills',
+              actionText: 'Edit',
+              onTap: () {},
+            ),
+            const SizedBox(height: 10),
+            const _SkillsWrap(),
+            const SizedBox(height: 20),
+
+            // 5. Account & Preferences Menu
+            const _SectionHeader(title: 'Account & Preferences'),
+            const SizedBox(height: 10),
+            _MenuCard(
+              items: [
+                _MenuItemData(
+                  icon: Icons.bookmark_border_rounded,
+                  iconBg: const Color(0xFFE0ECFF),
+                  iconColor: const Color(0xFF2E5BFF),
+                  title: 'Saved Internships',
+                  subtitle: '4 opportunities saved',
+                  onTap: () {},
+                ),
+                _MenuItemData(
+                  icon: Icons.tune_rounded,
+                  iconBg: const Color(0xFFEDE9FE),
+                  iconColor: const Color(0xFF7C3AED),
+                  title: 'Career Preferences',
+                  subtitle: 'Mobile Dev · Remote · 3–6 months',
+                  onTap: () {},
+                ),
+                _MenuItemData(
+                  icon: Icons.notifications_none_rounded,
+                  iconBg: const Color(0xFFFCE7F3),
+                  iconColor: const Color(0xFFDB2777),
+                  title: 'Notifications',
+                  subtitle: 'Job alerts & interview reminders',
+                  onTap: () {},
+                ),
+                _MenuItemData(
+                  icon: Icons.help_outline_rounded,
+                  iconBg: const Color(0xFFDCFCE7),
+                  iconColor: const Color(0xFF16A34A),
+                  title: 'Help & Support',
+                  subtitle: 'FAQs & career guidance',
+                  onTap: () {},
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // 6. Log Out Card
+            Consumer<AuthController>(
+              builder: (context, provider, child) {
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: provider.isLoading
+                      ? Center(child: CircularProgressIndicator())
+                      : ListTile(
+                          onTap: () async {
+                            if (provider.isLoading) return;
+                            provider.logout();
+                          },
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.logout_rounded,
+                              color: Color(0xFFDC2626),
+                              size: 20,
+                            ),
+                          ),
+                          title: const Text(
+                            'Log Out',
+                            style: TextStyle(
+                              color: Color(0xFFDC2626),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileHeaderCard extends StatefulWidget {
+  const _ProfileHeaderCard();
+
+  @override
+  State<_ProfileHeaderCard> createState() => _ProfileHeaderCardState();
+}
+
+class _ProfileHeaderCardState extends State<_ProfileHeaderCard> {
+  final CloudinaryUploadService _cloudinaryUploadService =
+      CloudinaryUploadService();
+  final UserService _userService = UserService();
+
+  final ImagePicker _picker = ImagePicker();
+
+  bool _isUploading = false;
+
+  static const int maxFileSizeInBytes = 5 * 1024 * 1024;
+  static const Set<String> allowedMimeTypes = {
+    'image/jpg',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  };
+
+  static const Map<String, String> mimeToLabel = {
+    'image/jpg': 'JPG',
+    'image/jpeg': 'JPEG',
+    'image/png': 'PNG',
+    'image/webp': 'WebP',
+  };
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
+  void _showMessage(String message, {bool isError = true}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.redAccent : Colors.green,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  String? _validate(int sizeInBytes, String? mimeType) {
+    if (mimeType == null || !allowedMimeTypes.contains(mimeType)) {
+      return 'Not allowed image format.\nAllowed JPEG, PNG, Webp.';
+    }
+    if (sizeInBytes > maxFileSizeInBytes) {
+      return 'Image must be smaller than 5 MB.';
+    }
+    return null;
+  }
+
+  Future<void> _pickAndCropImage(ImageSource source) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _showMessage('Please log in first.');
+      return;
+    }
+    if (_isUploading) return;
+
+    try {
+      final XFile? pickedFile = await _picker.pickImage(source: source);
+      if (pickedFile == null) return;
+
+      final int pickedSize = await pickedFile.length();
+      final String? pickedMime = lookupMimeType(pickedFile.path);
+      final String? pickedError = _validate(pickedSize, pickedMime);
+      if (pickedError != null) {
+        _showMessage(pickedError);
+        return;
+      }
+
+      final croppedFile = await ImageCropper().cropImage(
+        sourcePath: pickedFile.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        compressQuality: 90,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Crop Profile Picture',
+            toolbarColor: Colors.blue,
+            toolbarWidgetColor: Colors.white,
+            lockAspectRatio: true,
+          ),
+          IOSUiSettings(title: 'Crop Profile Picture'),
+        ],
+      );
+
+      if (croppedFile == null) return;
+
+      final File imageFile = File(croppedFile.path);
+      final int fileSize = await imageFile.length();
+      final String? mimeType = lookupMimeType(imageFile.path);
+      final String? croppedError = _validate(fileSize, mimeType);
+
+      if (croppedError != null) {
+        _showMessage(croppedError);
+        return;
+      }
+
+      setState(() {
+        _isUploading = true;
+      });
+
+      final photoUrl = await _cloudinaryUploadService.uploadProfileImage(
+        imageFile: imageFile,
+      );
+      await _userService.updateProfileImage(uid: user.uid, photoUrl: photoUrl);
+
+      if (!mounted) return;
+
+      _showMessage(
+        'Successfully select (${mimeToLabel[mimeType] ?? mimeType} image size and ${_formatBytes(fileSize)} type.)',
+        isError: false,
+      );
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      debugPrint("Upload image error $error");
+
+      _showMessage('Unable to update profile image. Please try again.');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploading = false;
+        });
+      }
+    }
+  }
+
+  void _showImageSourceBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from Gallery'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickAndCropImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take a Photo'),
+              onTap: () {
+                Navigator.pop(context);
+                _pickAndCropImage(ImageSource.camera);
+              },
             ),
           ],
         ),
@@ -37,78 +317,240 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _buildHeaderSection() {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            "My Progress",
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF17213B),
-            ),
-          ),
-        ),
-        IconButton(
-          onPressed: () {},
-          icon: Icon(Icons.settings_outlined, size: 27),
-        ),
-      ],
-    );
+  String _userNameToIcon(String? name) {
+    if (name == null || name.trim().isEmpty) return '?';
+
+    final trimmed = name.trim();
+
+    final words = trimmed
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    if (words.isEmpty) return '?';
+
+    final firstWord = words[0];
+    final lastWord = words[words.length - 1];
+
+    final firstChar = firstWord.characters.first.toUpperCase();
+    final lastChar = lastWord.characters.first.toUpperCase();
+
+    return '$firstChar$lastChar';
   }
 
-  Widget _buildProgressSection() {
+  Color _getAvatarColor(String name) {
+    if (name.isEmpty) return Colors.grey;
+
+    final int hash = name.hashCode.abs();
+
+    final double hue = (hash % 360).toDouble();
+
+    final HSLColor hslColor = HSLColor.fromAHSL(1.0, hue, 0.6, 0.45);
+
+    return hslColor.toColor();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = context.watch<AuthController>().currentUser!.uid;
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0F2F7)),
-        // ignore: deprecated_member_use
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            // ignore: deprecated_member_use
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Row(
+      child: Column(
         children: [
-          Stack(
-            alignment: Alignment.center,
+          Row(
             children: [
-              const SizedBox(
-                width: 70,
-                height: 70,
-                child: CircularProgressIndicator(
-                  value: 0.7,
-                  strokeWidth: 8,
-                  backgroundColor: Color(0xFFE0E0E0),
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.green),
-                ),
+              Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  StreamBuilder(
+                    stream: _userService.watchUserProfile(uid),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return const Text('Unable to load your profile.');
+                      }
+
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const SizedBox(
+                          height: 100,
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+
+                      final profile = snapshot.data;
+
+                      if (profile == null) {
+                        return const Text(
+                          'Profile not found. Please complete your profile.',
+                        );
+                      }
+
+                      final name = profile['name'] as String? ?? 'User';
+                      final photoUrl = profile['photoUrl'] as String?;
+
+                      return CircleAvatar(
+                        radius: 34,
+                        backgroundImage: photoUrl != null
+                            ? CachedNetworkImageProvider(photoUrl)
+                            : null,
+                        backgroundColor: _getAvatarColor(name),
+                        child: photoUrl == null
+                            ? Text(
+                                _userNameToIcon(name),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                            : null,
+                      );
+                    },
+                  ),
+                  InkWell(
+                    onTap: _isUploading ? null : _showImageSourceBottomSheet,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2E5BFF),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_rounded,
+                        size: 12,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const Text(
-                '70%',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              const SizedBox(width: 14),
+              Consumer<AuthController>(
+                builder: (context, provider, child) {
+                  final name = provider.currentUser?.displayName;
+                  return Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name.toString(),
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Flutter & Mobile App Developer',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF475569),
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 14,
+                              color: Color(0xFF64748B),
+                            ),
+                            SizedBox(width: 3),
+                            Text(
+                              'Yangon, Myanmar',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              FilledButton(
+                onPressed: () {},
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF2E5BFF),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  minimumSize: Size.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Edit',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
-          const SizedBox(width: 20),
-          Expanded(
+          const SizedBox(height: 5),
+          if (_isUploading) ...[LinearProgressIndicator()],
+          const SizedBox(height: 16),
+
+          // Profile Completion Bar (matches "My Progress" green indicator)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Your Internship Journey',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Profile Strength',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1E293B),
+                      ),
+                    ),
+                    Text(
+                      '85%',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF16A34A),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Keep going! You\'re making great progress.',
-                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: const LinearProgressIndicator(
+                    value: 0.85,
+                    minHeight: 7,
+                    backgroundColor: Color(0xFFE2E8F0),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Color(0xFF16A34A),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -117,186 +559,65 @@ class ProfilePage extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildTimeLineSection() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        children: [
-          _buildTimeLineItems(
-            title: 'Complete Profile',
-            subtitle: '',
-            isCompleted: true,
-            onToggle: () {},
-          ),
-          Divider(color: Colors.grey[200]),
-          _buildTimeLineItems(
-            title: 'Build Your Resume',
-            subtitle: 'Done',
-            isCompleted: true,
-            onToggle: () {},
-          ),
-          Divider(color: Colors.grey[200]),
-          _buildTimeLineItems(
-            title: 'Apply for Internships',
-            subtitle: 'Your\'re here',
-            isCurrent: true,
-            onToggle: () {},
-          ),
-          Divider(color: Colors.grey[200]),
-          _buildTimeLineItems(
-            title: 'Attend Interviews',
-            subtitle: 'Upcoming',
-            isLocked: true,
-            onToggle: () {},
-          ),
-          Divider(color: Colors.grey[200]),
-          _buildTimeLineItems(
-            title: 'Get hired',
-            subtitle: 'Upcoming',
-            isLocked: true,
-            onToggle: () {},
-          ),
-        ],
-      ),
-    );
-  }
+class _QuickStatsRow extends StatelessWidget {
+  const _QuickStatsRow();
 
-  Widget _buildTimeLineItems({
-    required String title,
-    required String subtitle,
-    required VoidCallback onToggle,
-    bool isCompleted = false,
-    bool isCurrent = false,
-    bool isLocked = false,
-  }) {
-    final Color statusColor = isCompleted
-        ? const Color(0xFF19b875)
-        : (isCurrent ? const Color(0xFF3549E8) : const Color(0xFFB8C0CC));
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
       children: [
-        Column(
-          children: [
-            GestureDetector(
-              onTap: onToggle,
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  isCompleted
-                      ? Icons.check
-                      : (isLocked
-                            ? Icons.crisis_alert
-                            : (isCurrent
-                                  ? Icons.circle
-                                  : Icons.circle_outlined)),
-                  color: Colors.white,
-                  size: isCurrent ? 12 : 17,
-                ),
-              ),
-            ),
-            const SizedBox(height: 5),
-            Container(width: 3, height: 20, color: Colors.grey[300]),
-          ],
-        ),
-        const SizedBox(width: 12),
         Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: isLocked ? Color(0xFF778195) : Color(0xFF17213B),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isCompleted ? '' : subtitle,
-                    style: TextStyle(
-                      color: isCurrent ? Color(0xFF3549E8) : Color(0xFF778195),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-              if (isLocked)
-                const Icon(Icons.lock_outline, size: 19, color: Colors.grey),
-              if (isCompleted)
-                Text(
-                  "Done",
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-            ],
+          child: _StatTile(
+            count: '5',
+            label: 'Applied',
+            bgColor: Color(0xFFEBF3FF),
+            textColor: Color(0xFF2E5BFF),
+          ),
+        ),
+        SizedBox(width: 10),
+        Expanded(
+          child: _StatTile(
+            count: '2',
+            label: 'In Review',
+            bgColor: Color(0xFFFFF4E5),
+            textColor: Color(0xFFD97706),
+          ),
+        ),
+        SizedBox(width: 10),
+        Expanded(
+          child: _StatTile(
+            count: '1',
+            label: 'Interview',
+            bgColor: Color(0xFFF3EBFF),
+            textColor: Color(0xFF7C3AED),
           ),
         ),
       ],
     );
   }
+}
 
-  Widget _buildApplicationSection() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildApplicationItems(
-            count: "5",
-            label: "Applied",
-            background: Color(0xFFE2F0FF),
-            foreground: Color(0xFF2450CF),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildApplicationItems(
-            count: "2",
-            label: "In Review",
-            background: Color(0xFFFFF1D8),
-            foreground: Color(0xFFB97813),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildApplicationItems(
-            count: "1",
-            label: "Interview",
-            background: Color(0xFFEFE5FF),
-            foreground: Color(0xFF7040CC),
-          ),
-        ),
-      ],
-    );
-  }
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.count,
+    required this.label,
+    required this.bgColor,
+    required this.textColor,
+  });
 
-  Widget _buildApplicationItems({
-    required String count,
-    required String label,
-    required Color background,
-    required Color foreground,
-  }) {
+  final String count;
+  final String label;
+  final Color bgColor;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(
-        color: background,
+        color: bgColor,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -304,144 +625,253 @@ class ProfilePage extends StatelessWidget {
           Text(
             count,
             style: TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.bold,
-              color: foreground,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: textColor,
             ),
           ),
-          const SizedBox(height: 5),
-          Text(label, style: TextStyle(fontSize: 12, color: foreground)),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF475569),
+            ),
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildLearningCourseSection() {
-    return Column(
-      children: [
-        _buildLearingCourseItems(
-          title: "Flutter For Beginer",
-          creater: "Goggle Developer",
-          level: "Beginner",
-          duration: "2.5 hours",
-          logoAsset:
-              "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Flutter_logo.svg/250px-Flutter_logo.svg.png?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail&_=20230821075714",
-          logoColor: Colors.blue,
-          onTap: () {},
-        ),
-        _buildLearingCourseItems(
-          title: "UI/UX Design Fundamentals",
-          creater: "Coursera",
-          level: "Beginner",
-          duration: "3 hours",
-          logoAsset:
-              "https://up.yimg.com/ib/th/id/OIP.EELRTA8uIS_1wVnRelrBGAHaHa?pid=Api&h=224&c=1&rs=1&qlt=95",
-          logoColor: Colors.purple,
-          onTap: () {},
-        ),
-      ],
-    );
-  }
+class _ResumeCard extends StatelessWidget {
+  const _ResumeCard();
 
-  Widget _buildLearingCourseItems({
-    required title,
-    required creater,
-    required level,
-    required duration,
-    required logoAsset,
-    required logoColor,
-    required onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              // ignore: deprecated_member_use
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE0ECFF),
+              borderRadius: BorderRadius.circular(12),
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                // ignore: deprecated_member_use
-                color: logoColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Image.network(logoAsset, width: 40, height: 40),
+            child: const Icon(
+              Icons.description_rounded,
+              color: Color(0xFF2E5BFF),
+              size: 24,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'My Resume / CV',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0F172A),
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    creater,
-                    style: const TextStyle(
-                      color: Color(0xFF687386),
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      Text(
-                        duration,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF7B8495),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Icon(Icons.circle, color: Colors.grey, size: 10),
-                      const SizedBox(width: 5),
-                      Text(
-                        level,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF7B8495),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Name_Flutter_CV.pdf · Updated',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () {},
+            child: const Text(
+              'Update',
+              style: TextStyle(
+                color: Color(0xFF2E5BFF),
+                fontWeight: FontWeight.w600,
               ),
             ),
-            IconButton(
-              onPressed: () {},
-              icon: Icon(
-                Icons.play_circle_filled,
-                color: Color(0xFF3549E8),
-                size: 40,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, this.actionText, this.onTap});
+
+  final String title;
+  final String? actionText;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        if (actionText != null)
+          GestureDetector(
+            onTap: onTap,
+            child: Text(
+              actionText!,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF2E5BFF),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SkillsWrap extends StatelessWidget {
+  const _SkillsWrap();
+
+  @override
+  Widget build(BuildContext context) {
+    const skills = [
+      ('Flutter', Color(0xFFE0ECFF), Color(0xFF1D4ED8)),
+      ('Dart', Color(0xFFE0F2FE), Color(0xFF0369A1)),
+      ('UI/UX', Color(0xFFDCFCE7), Color(0xFF15803D)),
+      ('Git', Color(0xFFFEE2E2), Color(0xFFB91C1C)),
+      ('Firebase', Color(0xFFFEF3C7), Color(0xFFB45309)),
+      ('REST API', Color(0xFFEDE9FE), Color(0xFF6D28D9)),
+      ('Figma', Color(0xFFFCE7F3), Color(0xFFBE185D)),
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final skill in skills)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: skill.$2,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                skill.$1,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: skill.$3,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuCard extends StatelessWidget {
+  const _MenuCard({required this.items});
+
+  final List<_MenuItemData> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            ListTile(
+              onTap: items[i].onTap,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 3,
+              ),
+              leading: Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: items[i].iconBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(items[i].icon, color: items[i].iconColor, size: 20),
+              ),
+              title: Text(
+                items[i].title,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              subtitle: Text(
+                items[i].subtitle,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFF94A3B8),
+              ),
+            ),
+            if (i < items.length - 1)
+              const Divider(
+                height: 1,
+                indent: 60,
+                endIndent: 14,
+                color: Color(0xFFF1F5F9),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuItemData {
+  const _MenuItemData({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 }

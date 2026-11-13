@@ -174,12 +174,29 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  Expanded(
-                    child: RegisterLoginSocialButton(
-                      icon: Icons.g_mobiledata,
-                      label: 'Google',
-                      onTap: () {},
-                    ),
+                  Consumer<AuthController>(
+                    builder: (context, provider, child) {
+                      return Expanded(
+                        child: RegisterLoginSocialButton(
+                          icon: Icons.g_mobiledata,
+                          label: 'Google',
+                          onTap: () {
+                            if (provider.isLoading) return;
+                            provider.signInWithGoogle().then((success) {
+                              if (!context.mounted || success) return;
+                              final message = provider.errorMessage;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    message ?? 'Google sign-in failed.',
+                                  ),
+                                ),
+                              );
+                            });
+                          },
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 20),
                   Expanded(

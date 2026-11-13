@@ -11,4 +11,14 @@ class UserService {
       return snapshot.data();
     });
   }
+
+  Future<void> updateProfileImage({
+    required String uid,
+    required String photoUrl,
+  }) async {
+    _firestore.collection('users').doc(uid).update({
+      'photoUrl': photoUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
 }

@@ -12,7 +12,20 @@
           "package_name": "com.example.internship_finder"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "827590881120-9jddgn3ijia65q0ivkgh20a79478pde6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.internship_finder",
+            "certificate_hash": "687ac3ee8ea84c109eaaafa1a53378a8389061a9"
+          }
+        },
+        {
+          "client_id": "827590881120-pl7lfonrpelvojfhpfes5jegfmalhu81.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAdsM53uxmQwz2wo4XEwhQzxMWlSqBe_Uk"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "827590881120-pl7lfonrpelvojfhpfes5jegfmalhu81.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "827590881120-8lbkts7c33dt6q9tmk9dmh806bgqplc6.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.internshipFinder"
+              }
+            }
+          ]
         }
       }
     }

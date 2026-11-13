@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 class JobCard extends StatelessWidget {
@@ -45,7 +46,11 @@ class JobCard extends StatelessWidget {
                 color: Colors.blue.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Image.network(logoAsset, width: 40, height: 40),
+              child: CachedNetworkImage(
+                imageUrl: logoAsset,
+                width: 40,
+                height: 40,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -57,7 +62,7 @@ class JobCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -115,7 +120,7 @@ class JobCard extends StatelessWidget {
               icon: Icon(
                 Icons.bookmark_border,
                 color: Color(0xFF3549E8),
-                size: 30,
+                size: 25,
               ),
             ),
           ],

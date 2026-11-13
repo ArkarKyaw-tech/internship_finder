@@ -257,12 +257,36 @@ class _RegisterPageState extends State<RegisterPage> {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  Expanded(
-                    child: RegisterLoginSocialButton(
-                      icon: Icons.g_mobiledata,
-                      label: 'Google',
-                      onTap: () {},
-                    ),
+                  Consumer<AuthController>(
+                    builder: (context, provider, child) {
+                      return Expanded(
+                        child: RegisterLoginSocialButton(
+                          icon: Icons.g_mobiledata,
+                          label: 'Google',
+                          onTap: () {
+                            if (provider.isLoading) return;
+                            provider.signInWithGoogle().then((success) {
+                              if (success) {
+                                if (!context.mounted) return;
+                                Navigator.of(
+                                  context,
+                                ).popUntil((route) => route.isFirst);
+                              } else {
+                                final message = provider.errorMessage;
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      message ?? 'Google sign-in failed.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            });
+                          },
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 20),
                   Expanded(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:internship_finder/views/home_page.dart';
 import 'package:internship_finder/views/profile_page.dart';
+import 'package:internship_finder/views/progress_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
@@ -16,7 +17,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     HomePage(),
     Placeholder(),
     Placeholder(),
-    ProfilePage(),
+    ProgressPage(),
     ProfilePage(),
   ];
   @override
