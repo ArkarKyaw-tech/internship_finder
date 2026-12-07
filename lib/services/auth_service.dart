@@ -29,6 +29,7 @@ class AuthService {
       'uid': user.uid,
       'name': name.trim(),
       'email': email.trim(),
+      'phone': phone.trim(),
       'photoUrl': null,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),

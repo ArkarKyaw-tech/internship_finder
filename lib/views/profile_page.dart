@@ -43,19 +43,19 @@ class ProfilePage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. User Profile Header Card
+            // User Profile Header Card
             const _ProfileHeaderCard(),
             const SizedBox(height: 16),
 
-            // 2. Quick Stats Row (Matches "My Applications" pastel cards)
+            // Quick Stats Row (Matches "My Applications" pastel cards)
             const _QuickStatsRow(),
             const SizedBox(height: 16),
 
-            // 3. My Resume / CV Card
+            // My Resume / CV Card
             const _ResumeCard(),
             const SizedBox(height: 20),
 
-            // 4. My Skills Section (Matches "Popular Skills" pastel chips)
+            // My Skills Section (Matches "Popular Skills" pastel chips)
             _SectionHeader(
               title: 'My Skills',
               actionText: 'Edit',
@@ -65,7 +65,7 @@ class ProfilePage extends StatelessWidget {
             const _SkillsWrap(),
             const SizedBox(height: 20),
 
-            // 5. Account & Preferences Menu
+            // Account & Preferences Menu
             const _SectionHeader(title: 'Account & Preferences'),
             const SizedBox(height: 10),
             _MenuCard(
@@ -106,7 +106,7 @@ class ProfilePage extends StatelessWidget {
             ),
             const SizedBox(height: 14),
 
-            // 6. Log Out Card
+            // Log Out Card
             Consumer<AuthController>(
               builder: (context, provider, child) {
                 return Container(
@@ -381,38 +381,38 @@ class _ProfileHeaderCardState extends State<_ProfileHeaderCard> {
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Stack(
-                alignment: Alignment.bottomRight,
+          StreamBuilder(
+            stream: _userService.watchUserProfile(uid),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Text('Unable to load your profile.');
+              }
+
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SizedBox(
+                  height: 100,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              final profile = snapshot.data;
+
+              if (profile == null) {
+                return const Text(
+                  'Profile not found. Please complete your profile.',
+                );
+              }
+
+              var name = profile['name'] as String? ?? 'User';
+              final photoUrl = profile['photoUrl'] as String?;
+              final token = _googleAuthService.driveAccessToken;
+
+              return Row(
                 children: [
-                  StreamBuilder(
-                    stream: _userService.watchUserProfile(uid),
-                    builder: (context, snapshot) {
-                      if (snapshot.hasError) {
-                        return const Text('Unable to load your profile.');
-                      }
-
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const SizedBox(
-                          height: 100,
-                          child: Center(child: CircularProgressIndicator()),
-                        );
-                      }
-
-                      final profile = snapshot.data;
-
-                      if (profile == null) {
-                        return const Text(
-                          'Profile not found. Please complete your profile.',
-                        );
-                      }
-
-                      final name = profile['name'] as String? ?? 'User';
-                      final photoUrl = profile['photoUrl'] as String?;
-                      final token = _googleAuthService.driveAccessToken;
-
-                      return CircleAvatar(
+                  Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
                         radius: 34,
                         backgroundImage: photoUrl != null
                             ? CachedNetworkImageProvider(
@@ -431,94 +431,102 @@ class _ProfileHeaderCardState extends State<_ProfileHeaderCard> {
                                 ),
                               )
                             : null,
+                      ),
+                      InkWell(
+                        onTap: _isUploading
+                            ? null
+                            : _showImageSourceBottomSheet,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2E5BFF),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 12,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 14),
+                  Consumer<AuthController>(
+                    builder: (context, provider, child) {
+                      final displayName = provider.currentUser?.displayName;
+                      if (displayName != null) {
+                        name = displayName.toString();
+                      }
+                      return Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Flutter & Mobile App Developer',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF475569),
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_outlined,
+                                  size: 14,
+                                  color: Color(0xFF64748B),
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Yangon, Myanmar',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       );
                     },
                   ),
-                  InkWell(
-                    onTap: _isUploading ? null : _showImageSourceBottomSheet,
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2E5BFF),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
+                  FilledButton(
+                    onPressed: () {},
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF2E5BFF),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
-                      child: const Icon(
-                        Icons.camera_alt_rounded,
-                        size: 12,
-                        color: Colors.white,
+                      minimumSize: Size.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Edit',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(width: 14),
-              Consumer<AuthController>(
-                builder: (context, provider, child) {
-                  final name = provider.currentUser?.displayName;
-                  return Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name.toString(),
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Flutter & Mobile App Developer',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF475569),
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 14,
-                              color: Color(0xFF64748B),
-                            ),
-                            SizedBox(width: 3),
-                            Text(
-                              'Yangon, Myanmar',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              FilledButton(
-                onPressed: () {},
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2E5BFF),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  minimumSize: Size.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text(
-                  'Edit',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
+              );
+            },
           ),
           const SizedBox(height: 5),
           if (_isUploading) ...[LinearProgressIndicator()],

@@ -213,7 +213,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       controller: _confirmPasswordController,
                       obscureText: !_isConfirmPasswordVisible,
                       autofillHints: const [AutofillHints.newPassword],
-                      textInputAction: TextInputAction.next,
+                      textInputAction: TextInputAction.done,
                       suffixIcon: IconButton(
                         tooltip: _isConfirmPasswordVisible
                             ? 'Hide password'
