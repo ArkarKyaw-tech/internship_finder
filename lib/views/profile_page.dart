@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:internship_finder/providers/auth_provider.dart';
-import 'package:internship_finder/services/cloudinary_upload_service.dart';
+import 'package:internship_finder/services/google_auth_service.dart';
+import 'package:internship_finder/services/google_drive_storage_service.dart';
 import 'package:internship_finder/services/user_service.dart';
 import 'package:mime/mime.dart';
 import 'package:provider/provider.dart';
@@ -163,8 +164,10 @@ class _ProfileHeaderCard extends StatefulWidget {
 }
 
 class _ProfileHeaderCardState extends State<_ProfileHeaderCard> {
-  final CloudinaryUploadService _cloudinaryUploadService =
-      CloudinaryUploadService();
+  final GoogleAuthService _googleAuthService = GoogleAuthService();
+  final GoogleDriveStorageService _googleDriveStorageService =
+      GoogleDriveStorageService();
+
   final UserService _userService = UserService();
 
   final ImagePicker _picker = ImagePicker();
@@ -263,9 +266,17 @@ class _ProfileHeaderCardState extends State<_ProfileHeaderCard> {
         _isUploading = true;
       });
 
-      final photoUrl = await _cloudinaryUploadService.uploadProfileImage(
+      final driveApi = await _googleAuthService.authorizeDriveAccess();
+
+      final String fileId = await _googleDriveStorageService.uploadProfileImage(
+        driveApi: driveApi,
         imageFile: imageFile,
+        userId: user.uid,
       );
+
+      final photoUrl =
+          'https://www.googleapis.com/drive/v3/files/$fileId?alt=media';
+
       await _userService.updateProfileImage(uid: user.uid, photoUrl: photoUrl);
 
       if (!mounted) return;
@@ -278,7 +289,7 @@ class _ProfileHeaderCardState extends State<_ProfileHeaderCard> {
       if (!mounted) return;
       debugPrint("Upload image error $error");
 
-      _showMessage('Unable to update profile image. Please try again.');
+      _showMessage('Unable to update profile image. Please try again');
       debugPrintStack(stackTrace: stackTrace);
     } finally {
       if (mounted) {
@@ -399,11 +410,15 @@ class _ProfileHeaderCardState extends State<_ProfileHeaderCard> {
 
                       final name = profile['name'] as String? ?? 'User';
                       final photoUrl = profile['photoUrl'] as String?;
+                      final token = _googleAuthService.driveAccessToken;
 
                       return CircleAvatar(
                         radius: 34,
                         backgroundImage: photoUrl != null
-                            ? CachedNetworkImageProvider(photoUrl)
+                            ? CachedNetworkImageProvider(
+                                photoUrl,
+                                headers: {'Authorization': 'Bearer $token'},
+                              )
                             : null,
                         backgroundColor: _getAvatarColor(name),
                         child: photoUrl == null

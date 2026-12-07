@@ -84,7 +84,7 @@ class AuthService {
       }
 
       if ((data['email'] as String? ?? '').isEmpty &&
-          (user.email ?? '').isEmpty) {
+          (user.email ?? '').isNotEmpty) {
         updates['email'] = user.email;
       }
 
